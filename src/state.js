@@ -105,6 +105,8 @@ export function defaultState() {
       colorReverse: false,
       preset: 'Ember',
       gradient: GRADIENT_PRESETS.Ember.map((c, i, a) => ({ t: i / (a.length - 1), color: c })),
+      iris: '',               // exact Iris-library gradient (base64 RGB×256), '' when unused
+      irisName: '',
     },
 
     look: {

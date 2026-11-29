@@ -11,7 +11,7 @@ import { FIELDS, FIELD_BY_ID, defaultParams, makeEvaluator, foldPoint, SYMMETRIE
 import { Tracer, makeSeeds, SEED_MODES } from '../src/engine/integrator.js';
 import { SpatialHash } from '../src/engine/spatialhash.js';
 import { tangents, rmfNormals, prepareCurves, buildMesh, fitTransform, smoothCurve, GEOM_MODES } from '../src/engine/geometry.js';
-import { Gradient, hexToRgb, rgbToHex, GRADIENT_PRESETS } from '../src/engine/palette.js';
+import { Gradient, hexToRgb, rgbToHex, GRADIENT_PRESETS, encodeLut, decodeLut } from '../src/engine/palette.js';
 import { defaultState, mergeState, reconcileFieldParams } from '../src/state.js';
 import { PRESETS } from '../src/presets.js';
 import { fractalFold, identity3, foldStepScale, octaveRotations, FOLD_MODES } from '../src/engine/fractal.js';
@@ -2377,6 +2377,28 @@ section('presets end to end');
     console.log(`  ${p.name.padEnd(18)} ${String(curves.length).padStart(4)} curves`
       + ` · ${String(prep.totalSamples).padStart(6)} samples · ${String(traceMs).padStart(5)} ms (at 1/15 budget)`);
   }
+}
+
+section('iris gradients');
+{
+  const bytes = new Uint8Array(768);
+  for (let i = 0; i < 256; i++) { bytes[i * 3] = i; bytes[i * 3 + 1] = (i * 7) & 255; bytes[i * 3 + 2] = 255 - i; }
+  const b64 = encodeLut(bytes);
+  ok('lut encodes and decodes losslessly', decodeLut(b64).every((v, i) => v === bytes[i]));
+  ok('bad lut is rejected', decodeLut('AAAA') === null && decodeLut('') === null && decodeLut('%%%') === null);
+  const g = new Gradient([{ t: 0, color: '#000000' }, { t: 1, color: '#ffffff' }], b64, 'Test');
+  let worst = 0;
+  const c = [0, 0, 0];
+  for (let i = 0; i < 256; i++) { g.sample(i / 255, c); for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(c[k] * 255 - bytes[i * 3 + k])); }
+  ok(`exact lut sampled at every entry (worst ${worst.toFixed(4)})`, worst < 1e-6);
+  g.flip();
+  g.sample(0, c);
+  ok('flip reverses the exact table', Math.round(c[0] * 255) === 255 && Math.round(c[2] * 255) === 0 && g.irisName === 'Test');
+  g.setIris('');
+  g.sample(0, c);
+  ok('dropping iris falls back to stops', g.lut === null && g.iris === '' && c[0] === 1);
+  const h = new Gradient(null, 'not base64!');
+  ok('invalid iris is ignored', h.lut === null && h.iris === '');
 }
 
 // ---------------------------------------------------------------- report

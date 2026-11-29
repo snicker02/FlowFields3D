@@ -1,13 +1,15 @@
 // gradient.js — the gradient editor: drag stops, click the bar to add one,
 // double-click a stop to remove it.
 
-import { Gradient, GRADIENT_PRESETS, hexToRgb, rgbToHex } from '../engine/palette.js';
+import { Gradient, GRADIENT_PRESETS, hexToRgb, rgbToHex, encodeLut } from '../engine/palette.js';
 
 export class GradientEditor {
   constructor(root, gradient, onChange) {
     this.root = root;
     this.gradient = gradient;
     this.onChange = onChange;
+    // Any hand edit of the stops leaves the exact Iris table behind.
+    this.edited = () => { this.gradient.setIris(''); this.syncIrisOption(); onChange(); };
     this.selected = 0;
     this.build();
   }
@@ -27,9 +29,12 @@ export class GradientEditor {
       sel.appendChild(o);
     }
     sel.addEventListener('change', () => {
+      if (sel.value === 'iris') return;
       const g = Gradient.fromPreset(sel.value);
       this.gradient.stops = g.stops;
       this.selected = 0;
+      this.gradient.setIris('');
+      this.syncIrisOption();
       this.refresh();
       this.onChange();
     });
@@ -51,7 +56,7 @@ export class GradientEditor {
       this.gradient.addStop(t, c);
       this.selected = this.gradient.stops.findIndex((s) => s.t === t);
       this.refresh();
-      this.onChange();
+      this.edited();
     });
 
     const editRow = document.createElement('div');
@@ -63,7 +68,7 @@ export class GradientEditor {
       if (!s) return;
       s.color = hexToRgb(this.colorInput.value);
       this.refresh();
-      this.onChange();
+      this.edited();
     });
     const del = document.createElement('button');
     del.className = 'ghost';
@@ -72,24 +77,79 @@ export class GradientEditor {
       this.gradient.removeStop(this.selected);
       this.selected = Math.max(0, this.selected - 1);
       this.refresh();
-      this.onChange();
+      this.edited();
     });
     const flip = document.createElement('button');
     flip.className = 'ghost';
     flip.textContent = 'Flip';
     flip.addEventListener('click', () => {
-      this.gradient.stops = this.gradient.stops.map((s) => ({ t: 1 - s.t, color: s.color })).reverse();
+      this.gradient.flip();
       this.refresh();
       this.onChange();
     });
     editRow.append(this.colorInput, del, flip);
 
     this.root.append(presetRow, this.bar, editRow);
+    const iris = this.buildIris();
+    if (iris) this.root.appendChild(iris);
     this.refresh();
+  }
+
+  /** Iris row: pick / roll a gradient from the shared library, or save this one into it. */
+  buildIris() {
+    const SG = window.SnickerGradients;
+    if (!SG || !SG.buttons) return null;
+    const row = document.createElement('div');
+    row.className = 'row iris-row';
+    const [pick, rand] = SG.buttons({
+      className: 'ghost',
+      title: 'Palette for the streamlines',
+      onPick: (rec) => {
+        const rgb = SG.rgb(rec), bytes = new Uint8Array(768);
+        rgb.forEach((c, i) => { bytes[i * 3] = c[0]; bytes[i * 3 + 1] = c[1]; bytes[i * 3 + 2] = c[2]; });
+        this.gradient.stops = SG.stops(rec, 16).map((s) => ({ t: s.t, color: hexToRgb(s.c) }));
+        this.gradient.sort();
+        this.gradient.setIris(encodeLut(bytes), rec.name);
+        this.selected = 0;
+        this.syncIrisOption();
+        this.refresh();
+        this.onChange();
+      },
+      onError: (e) => console.warn(e.message),
+    });
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'ghost';
+    save.textContent = 'Save to Iris';
+    save.title = 'Put this palette in your shared Iris gradient library';
+    save.addEventListener('click', () => {
+      const c = [0, 0, 0], cols = [];
+      for (let i = 0; i < 256; i++) {
+        this.gradient.sample(i / 255, c);
+        cols.push(c.map((v) => Math.max(0, Math.min(255, Math.round(v * 255)))));
+      }
+      const name = this.gradient.irisName || (this.presetSelect.value !== 'iris' ? this.presetSelect.value + ' (edited)' : 'palette');
+      try { SG.saveLut('Flow Fields 3D · ' + name, cols, ['flowfields3d']); save.textContent = 'Saved ✓'; }
+      catch (_) { save.textContent = 'Save failed'; }
+      setTimeout(() => { save.textContent = 'Save to Iris'; }, 1800);
+    });
+    row.append(pick, rand, save);
+    return row;
+  }
+
+  /** Show the picked Iris gradient as the select's current entry. */
+  syncIrisOption() {
+    const sel = this.presetSelect;
+    let o = sel.querySelector('option[value="iris"]');
+    if (!this.gradient.lut) { if (o) o.remove(); return; }
+    if (!o) { o = document.createElement('option'); o.value = 'iris'; sel.appendChild(o); }
+    o.textContent = 'Iris · ' + (this.gradient.irisName || 'gradient');
+    sel.value = 'iris';
   }
 
   refresh() {
     this.gradient.sort();
+    if (this.presetSelect) this.syncIrisOption();
     this.bar.style.background = `linear-gradient(to right, ${this.gradient.cssString()})`;
     this.handles.innerHTML = '';
     this.gradient.stops.forEach((s, i) => {
@@ -106,7 +166,7 @@ export class GradientEditor {
         const move = (ev) => {
           s.t = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
           this.refresh();
-          this.onChange();
+          this.edited();
         };
         const up = () => {
           window.removeEventListener('pointermove', move);
@@ -120,7 +180,7 @@ export class GradientEditor {
         this.gradient.removeStop(i);
         this.selected = 0;
         this.refresh();
-        this.onChange();
+        this.edited();
       });
       this.handles.appendChild(h);
     });
