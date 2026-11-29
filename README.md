@@ -215,6 +215,16 @@ What is *not* animated is field evolution. Several fields take `time`, but
 changing it re-integrates every streamline, which is a frame-sequence job rather
 than a realtime one.
 
+## Iris gradients
+
+Under the palette editor, **Iris…** opens the shared
+[Iris](https://snicker02.github.io/Iris/) gradient library and **🎲 Iris** rolls a
+random one. A picked gradient is used exactly — all 256 entries, stored in the
+state, saves and undo — and shows as `Iris · name` in the palette select; its
+stops are a reduced, editable copy, and editing any stop drops back to plain
+stops (Flip keeps it exact). **Save to Iris** puts the current palette into the
+library for the other apps. Since 0.5.0.
+
 ## Images
 
 Load an image with the **Image** button. It is read once and used two ways.

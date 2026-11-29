@@ -25,12 +25,53 @@ export const GRADIENT_PRESETS = {
   'Rosewater': ['#180a12', '#5c2340', '#b25a75', '#e9a8a0', '#fdf0e2'],
 };
 
+/** base64 of 256 RGB bytes (the Iris library's exact form) → Uint8Array(768), or null. */
+export function decodeLut(b64) {
+  if (!b64) return null;
+  try {
+    const s = atob(b64);
+    if (s.length !== 768) return null;
+    const out = new Uint8Array(768);
+    for (let i = 0; i < 768; i++) out[i] = s.charCodeAt(i);
+    return out;
+  } catch (_) { return null; }
+}
+
+export function encodeLut(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
 export class Gradient {
-  constructor(stops) {
+  /**
+   * stops: the editable gradient. iris (optional): an exact 256-entry gradient
+   * picked from the shared Iris library, base64 RGB. While it is set it is what
+   * gets sampled; the stops are its reduced, editable copy, and editing them
+   * drops the exact table.
+   */
+  constructor(stops, iris = '', irisName = '') {
     this.stops = stops && stops.length >= 2
       ? stops.map((s) => ({ t: s.t, color: Array.isArray(s.color) ? s.color.slice() : hexToRgb(s.color) }))
       : Gradient.fromPreset('Ember').stops;
     this.sort();
+    this.setIris(iris, irisName);
+  }
+
+  setIris(b64, name = '') {
+    this.lut = decodeLut(b64);
+    this.iris = this.lut ? b64 : '';
+    this.irisName = this.lut ? name : '';
+  }
+
+  /** Flip the exact table too, so Flip keeps an Iris gradient exact. */
+  flip() {
+    this.stops = this.stops.map((s) => ({ t: 1 - s.t, color: s.color })).reverse();
+    if (this.lut) {
+      const r = new Uint8Array(768);
+      for (let i = 0; i < 256; i++) for (let k = 0; k < 3; k++) r[i * 3 + k] = this.lut[(255 - i) * 3 + k];
+      this.setIris(encodeLut(r), this.irisName);
+    }
   }
 
   static fromPreset(name) {
@@ -53,6 +94,13 @@ export class Gradient {
   sample(t, out = [0, 0, 0]) {
     const s = this.stops;
     const u = t <= 0 ? 0 : t >= 1 ? 1 : t;
+    if (this.lut) {
+      const L = this.lut, x = u * 255, i = Math.min(254, Math.floor(x)), f = x - i, a = i * 3, b = a + 3;
+      out[0] = (L[a] + (L[b] - L[a]) * f) / 255;
+      out[1] = (L[a + 1] + (L[b + 1] - L[a + 1]) * f) / 255;
+      out[2] = (L[a + 2] + (L[b + 2] - L[a + 2]) * f) / 255;
+      return out;
+    }
     if (u <= s[0].t) { out[0] = s[0].color[0]; out[1] = s[0].color[1]; out[2] = s[0].color[2]; return out; }
     const last = s[s.length - 1];
     if (u >= last.t) { out[0] = last.color[0]; out[1] = last.color[1]; out[2] = last.color[2]; return out; }
@@ -73,6 +121,11 @@ export class Gradient {
   toJSON() { return this.stops.map((s) => ({ t: s.t, color: rgbToHex(s.color) })); }
 
   cssString() {
+    if (this.lut) {
+      const c = [0, 0, 0], parts = [];
+      for (let i = 0; i <= 64; i++) { this.sample(i / 64, c); parts.push(`${rgbToHex(c)} ${(i / 64 * 100).toFixed(1)}%`); }
+      return parts.join(', ');
+    }
     return this.stops.map((s) => `${rgbToHex(s.color)} ${(s.t * 100).toFixed(1)}%`).join(', ');
   }
 }

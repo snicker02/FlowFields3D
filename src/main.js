@@ -27,7 +27,7 @@ import { Panel } from './ui/panel.js';
 import { GradientEditor } from './ui/gradient.js';
 import { downloadBlob, stamp, chunksToOBJ, preparedToSVG, stateToJSON, parseStateJSON, resolveExportSize } from './io/exporters.js';
 
-const BUILD = '0.4.0';
+const BUILD = '0.5.0';
 
 const app = {
   state: defaultState(),
@@ -63,6 +63,18 @@ const statusEl = el('status');
 const progressEl = el('progress');
 const progressBar = el('progress-bar');
 
+function gradientFromState(s) {
+  return new Gradient(s.color.gradient, s.color.iris, s.color.irisName);
+}
+
+/** Copy the live gradient (stops plus any exact Iris table) into the state, for undo and saves. */
+function syncGradientState() {
+  const c = app.state.color;
+  c.gradient = app.gradient.toJSON();
+  c.iris = app.gradient.iris || '';
+  c.irisName = app.gradient.irisName || '';
+}
+
 function boot() {
   try {
     app.renderer = new Renderer(canvas);
@@ -72,7 +84,7 @@ function boot() {
     return;
   }
 
-  app.gradient = new Gradient(app.state.color.gradient);
+  app.gradient = gradientFromState(app.state);
   app.camera.attach(canvas, () => { invalidate(); });
   syncCameraFromState();
 
@@ -80,7 +92,7 @@ function boot() {
   app.panel = new Panel(panelRoot, app.state, {
     onChange: (level) => { scheduleHistory(); if (holdChange(level)) return; schedule(level); },
     gradientMount: (mount) => {
-      app.gradientEditor = new GradientEditor(mount, app.gradient, () => { scheduleHistory(); schedule('geom'); });
+      app.gradientEditor = new GradientEditor(mount, app.gradient, () => { syncGradientState(); scheduleHistory(); schedule('geom'); });
     },
   });
 
@@ -514,7 +526,7 @@ function applyState(patch, message) {
   app.restoring = true;
   try {
     app.state = reconcileFieldParams(mergeState(defaultState(), patch));
-    app.gradient = new Gradient(app.state.color.gradient);
+    app.gradient = gradientFromState(app.state);
     app.panel.state = app.state;
     app.panel.refresh();
     if (app.gradientEditor) { app.gradientEditor.gradient = app.gradient; app.gradientEditor.refresh(); }
@@ -601,7 +613,7 @@ function buildToolbar() {
     el('shelfBtn').hidden = true;
   }
   el('save').addEventListener('click', () => {
-    app.state.color.gradient = app.gradient.toJSON();
+    syncGradientState();
     downloadBlob(new Blob([stateToJSON(app.state)], { type: 'application/json' }), `flowfield-${stamp()}.json`);
   });
   el('load').addEventListener('change', (e) => {
@@ -612,7 +624,7 @@ function buildToolbar() {
         const patch = parseStateJSON(txt);
         pushHistory();
         app.state = reconcileFieldParams(mergeState(defaultState(), patch));
-        app.gradient = new Gradient(app.state.color.gradient);
+        app.gradient = gradientFromState(app.state);
         app.panel.state = app.state;
         app.panel.refresh();
         if (app.gradientEditor) { app.gradientEditor.gradient = app.gradient; app.gradientEditor.refresh(); }
@@ -634,7 +646,7 @@ function applyPreset(i) {
   const p = PRESETS[i];
   if (!p) return;
   app.state = reconcileFieldParams(mergeState(defaultState(), p.patch));
-  app.gradient = new Gradient(app.state.color.gradient);
+  app.gradient = gradientFromState(app.state);
   app.panel.state = app.state;
   app.panel.refresh();
   if (app.gradientEditor) { app.gradientEditor.gradient = app.gradient; app.gradientEditor.refresh(); }
