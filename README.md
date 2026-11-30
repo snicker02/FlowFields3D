@@ -575,3 +575,9 @@ The **⇄ Shelf** button opens the image shelf shared by all apps on [snicker02.
 - **Load here** brings a shelf image into this app to drive density, colour or texture, the same as the Image button. Opening the app with `?shelf=<id>` does the same on start, which is how Send to works.
 
 The shelf code lives in [`snicker02.github.io/shared/bridge.js`](https://github.com/snicker02/snicker02.github.io/blob/main/shared/bridge.js). If it can't load (for example when you're offline), the app works as before and the button is hidden.
+
+## UI themes & export file names
+
+- **Theme picker** (the ◐ button, bottom-left; a tab on the view edge on phones): Default, Dark, Grey, Midnight, Light, Sepia, Contrast. The choice is shared by every snicker02 app, so you only pick it once.
+- **Image exports** are named `Flow Fields 3D YYMMDDHHmm.png`; a second export in the same minute gets ` 2` added.
+- Both come from the shared `snicker-ui.js`.
