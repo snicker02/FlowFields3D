@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flow Fields 3D</title>
 <meta name="description" content="Traces streamlines through 3D vector fields and extrudes them into ribbons and tubes.">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2.0.0">
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
   <meta name="application-name" content="Flow Fields 3D">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
@@ -14,7 +16,7 @@
 </head>
 <body>
 
-<canvas id="view"></canvas>
+<div id="stage"><canvas id="view"></canvas></div>
 
 <aside id="sidebar">
   <header id="masthead">
@@ -67,6 +69,7 @@
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
 <script src="https://snicker02.github.io/shared/gradients.js"></script>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=2.0.0"></script>
+<script type="module" src="kit-glue.js?v=2.0.0"></script>
 </body>
 </html>

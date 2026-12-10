@@ -7,7 +7,6 @@
 // The tracer runs in time slices from the animation loop, so a heavy field
 // never freezes the page and the progress bar stays honest.
 
-import { initPanelTabs } from './ui/tabs.js';
 import { Noise } from './engine/noise.js';
 import { makeEvaluator, FIELD_BY_ID } from './engine/fields.js';
 import { foldStepScale } from './engine/fractal.js';
@@ -27,7 +26,7 @@ import { Panel } from './ui/panel.js';
 import { GradientEditor } from './ui/gradient.js';
 import { downloadBlob, stamp, chunksToOBJ, preparedToSVG, stateToJSON, parseStateJSON, resolveExportSize } from './io/exporters.js';
 
-const BUILD = '0.5.0';
+const BUILD = '2.0.0';
 
 const app = {
   state: defaultState(),
@@ -109,7 +108,15 @@ function boot() {
 
   buildToolbar();
   initConfirm();
-  initPanelTabs({ sidebar: el('sidebar'), toolbar: el('toolbar'), panel: panelRoot, onLayout: () => invalidate() });
+  // snicker-kit (kit-glue.js) builds the desktop palettes and the phone tabs from these hooks
+  window.ff3dKit = {
+    size: () => viewportSize(),
+    exportCanvas: (w, h) => new Promise((res, rej) => savePNG({ w, h, onCanvas: res, onFail: rej })),
+    invalidate: () => invalidate(),
+    undo: () => undo(), redo: () => redo(),
+    canUndo: () => app.history.length > 1, canRedo: () => app.future.length > 0,
+    reset: () => applyPreset(0),
+  };
   window.addEventListener('resize', () => { invalidate(); });
   window.addEventListener('keydown', onKey);
 
@@ -520,7 +527,10 @@ function pushHistory() {
   app.history.push(snap);
   if (app.history.length > HISTORY_LIMIT) app.history.shift();
   app.future.length = 0;
+  syncKitHistory();
 }
+
+function syncKitHistory() { if (window.__kit) window.__kit.syncHistory(); }
 
 function applyState(patch, message) {
   app.restoring = true;
@@ -543,6 +553,7 @@ function undo() {
   app.future.push(app.history.pop());
   applyState(parseStateJSON(app.history[app.history.length - 1]),
     `Undone — ${app.history.length - 1} step${app.history.length === 2 ? '' : 's'} back available`);
+  syncKitHistory();
 }
 
 function redo() {
@@ -550,6 +561,7 @@ function redo() {
   const snap = app.future.pop();
   app.history.push(snap);
   applyState(parseStateJSON(snap), 'Redone');
+  syncKitHistory();
 }
 
 function setStatus(text) { app.lastStatus = text; statusEl.textContent = text; }
@@ -709,7 +721,7 @@ function onKey(e) {
   // h is deliberately not gated on where the focus is: it is the way out of a
   // hidden panel, so it has to work from anywhere. No control here takes typed
   // text, so nothing is lost by claiming the letter.
-  if (k === 'h') { e.preventDefault(); setPanelHidden(!document.body.classList.contains('panel-hidden')); return; }
+  if (k === 'h' && !window.__kit) { e.preventDefault(); setPanelHidden(!document.body.classList.contains('panel-hidden')); return; }
 
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   if (k === 'r') { el('regen').click(); }
@@ -816,11 +828,12 @@ async function loadImageFile(file) {
     }
 }
 
-async function savePNG() {
-  if (app.exporting) return;
+async function savePNG(opts = {}) {
+  if (app.exporting) { if (opts.onFail) opts.onFail(new Error('an export is already running')); return; }
   const s = app.state;
   const view = viewportSize();
-  const { w: W, h: H, label } = resolveExportSize(s.look, view.w, view.h);
+  const size = resolveExportSize(s.look, view.w, view.h);
+  const W = opts.w || size.w, H = opts.h || size.h, label = opts.w ? `${W} x ${H}` : size.label;
   const ss = Math.max(1, Math.min(4, Math.round(s.look.supersample)));
 
   // Browsers refuse to allocate a canvas past roughly this area, and the ones
@@ -828,6 +841,7 @@ async function savePNG() {
   const MAX_PIXELS = 300e6;
   if (W * H > MAX_PIXELS) {
     setStatus(`${W} x ${H} is ${(W * H / 1e6).toFixed(0)} megapixels — past what a browser canvas will hold. Try a smaller size.`);
+    if (opts.onFail) opts.onFail(new Error('too large for a browser canvas'));
     return;
   }
 
@@ -839,6 +853,7 @@ async function savePNG() {
     if (!ctx2d) throw new Error('no 2D context');
   } catch (e) {
     setStatus(`Could not allocate a ${W} x ${H} image: ${e.message}`);
+    if (opts.onFail) opts.onFail(e);
     return;
   }
 
@@ -908,6 +923,7 @@ async function savePNG() {
     }
 
     setProgress(0);
+    if (opts.onCanvas) { setStatus(`Rendered ${W} x ${H}`); opts.onCanvas(out); return; }
     setStatus(`Encoding ${W} x ${H}...`);
     const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
     if (blob) {
@@ -918,6 +934,7 @@ async function savePNG() {
     }
   } catch (e) {
     setStatus(`Export failed: ${e.message}`);
+    if (opts.onFail) opts.onFail(e);
   } finally {
     setProgress(0);
     restore();

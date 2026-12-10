@@ -63,6 +63,7 @@ export class GradientEditor {
     editRow.className = 'row';
     this.colorInput = document.createElement('input');
     this.colorInput.type = 'color';
+    this.colorInput.dataset.label = 'Stop colour';
     this.colorInput.addEventListener('input', () => {
       const s = this.gradient.stops[this.selected];
       if (!s) return;

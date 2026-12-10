@@ -300,6 +300,7 @@ export class Panel {
     row.className = 'row control';
     const label = document.createElement('label');
     label.textContent = c.label;
+    if (c.label.length > 10) row.dataset.wide = '';   // the snicker-kit gives long labels a full-width field
     row.appendChild(label);
 
     let input, readout;
@@ -372,6 +373,7 @@ export class Panel {
       row.className = 'row control';
       const label = document.createElement('label');
       label.textContent = p.label;
+      if (p.label.length > 10) row.dataset.wide = '';
       row.appendChild(label);
       if (p.choice) {
         const sel = document.createElement('select');

@@ -53,9 +53,19 @@ thousands of streamlines on every slider step is slow, above all on a phone. Wit
 trace- and geometry-level edits wait for **⏎ Apply changes** (or Enter); colour, light and
 camera stay live, and Retrace, Shuffle and presets act at once. The choice is remembered.
 
-**On a phone** the view is docked at the top (left in landscape) and the panel becomes tabs
-under it: *Start* (preset, retrace, exports) and then one tab per section. One finger orbits,
-two fingers pan, pinch zooms.
+**Desktop and phones share one set of controls (2.0.0, snicker-kit).** On desktop a section
+rail on the left opens *Start* (preset, Retrace, Shuffle, SVG, OBJ, Video, settings files) and
+each panel section as a floating palette over the view; fields can be starred to a strip at the
+bottom. The top bar holds Theme, Open (image), Export (any width × height, PNG/JPG/WebP, rendered
+in tiles with the Export section's supersample), Undo/Redo, Random (Shuffle), Reset (first
+preset), Apply, Retrace and the Shelf. On a phone the kit docks the view at the top (left in
+landscape) with one tab per section under it. One finger orbits, two fingers pan, pinch zooms.
+
+### Changelog
+
+- **2.0.0** — Shared desktop controls (snicker-kit); the app's own phone tabs (`src/ui/tabs.js`)
+  are replaced by the kit's. Long labels get full-width fields. Export menu replaces the PNG
+  button and the PNG size fields (the `p` key still uses them).
 
 ## Fields
 
