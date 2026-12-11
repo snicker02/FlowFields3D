@@ -63,6 +63,7 @@ landscape) with one tab per section under it. One finger orbits, two fingers pan
 
 ### Changelog
 
+- **2.0.1** — Survives GPU context loss: the renderer rebuilds, re-uploads the ribbons and any image texture, and restarts refinement when the browser restores the context (common on phones after switching apps).
 - **2.0.0** — Shared desktop controls (snicker-kit); the app's own phone tabs (`src/ui/tabs.js`)
   are replaced by the kit's. Long labels get full-width fields. Export menu replaces the PNG
   button and the PNG size fields (the `p` key still uses them).
