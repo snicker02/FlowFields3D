@@ -49,7 +49,7 @@ function start() {
       return { id: 'ff-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: t, icon: (ICONS.find(([re]) => re.test(t)) || [0, 'dot'])[1], el: d.querySelector('.section-body') };
     })];
   const kit = window.SnickerKit.create({
-    app: 'Flow Fields 3D', version: '2.0.0',
+    app: 'Flow Fields 3D', version: '2.0.1',
     viewer: $('stage'),
     sections,
     presets: false,

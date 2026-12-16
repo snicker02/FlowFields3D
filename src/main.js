@@ -26,7 +26,7 @@ import { Panel } from './ui/panel.js';
 import { GradientEditor } from './ui/gradient.js';
 import { downloadBlob, stamp, chunksToOBJ, preparedToSVG, stateToJSON, parseStateJSON, resolveExportSize } from './io/exporters.js';
 
-const BUILD = '2.0.0';
+const BUILD = '2.0.1';
 
 const app = {
   state: defaultState(),
@@ -82,6 +82,18 @@ function boot() {
       <p>Try a different browser, or enable hardware acceleration.</p></div>`;
     return;
   }
+  // GPU context loss (phones reclaim it when the tab is backgrounded): stop drawing, then
+  // rebuild the renderer, re-upload the ribbons and texture, and restart refinement on restore.
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); app.glLost = true; });
+  canvas.addEventListener('webglcontextrestored', () => {
+    try {
+      app.renderer = new Renderer(canvas);
+      if (app.chunks) app.renderer.upload(app.chunks);
+      if (app.texDrawable) app.renderer.setTexture(app.texDrawable);
+      app.glLost = false;
+      invalidate();
+    } catch (err) { setStatus('Could not restore WebGL: ' + err.message); console.error(err); }
+  });
 
   app.gradient = gradientFromState(app.state);
   app.camera.attach(canvas, () => { invalidate(); });
@@ -375,6 +387,7 @@ function loop(t) {
   // A tiled export owns the canvas until it finishes; drawing the live view
   // underneath it would resize the buffer out from under the tile being read.
   if (app.exporting) { requestAnimationFrame(loop); return; }
+  if (app.glLost) { requestAnimationFrame(loop); return; }
 
   if (app.tracer) {
     const done = app.tracer.runSlice(14);
@@ -816,7 +829,8 @@ async function loadImageFile(file) {
       setStatus(`Reading ${file.name}...`);
       const loaded = await readImageFile(file);
       app.image = new ImageSource(loaded.data, loaded.name);
-      app.renderer.setTexture(toPowerOfTwoCanvas(loaded.element));
+      app.texDrawable = toPowerOfTwoCanvas(loaded.element);
+      app.renderer.setTexture(app.texDrawable);
       app.state.field.image.enabled = true;
       app.panel.refresh();
       pushHistory();

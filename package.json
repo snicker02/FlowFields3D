@@ -1,6 +1,6 @@
 {
   "name": "flow-fields-3d",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "Traces streamlines through 3D vector fields and extrudes them into ribbons and tubes.",
