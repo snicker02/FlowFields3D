@@ -202,6 +202,7 @@ export function defaultState() {
     },
 
     camera: { yaw: 0.75, pitch: 0.3, dist: 3.2, fov: 42, target: [0, 0, 0] },
+    home: null,               // the camera the picture was picked with, for Reset view
   };
 }
 

@@ -20,6 +20,17 @@ python3 -m http.server 8000     # or: npm run serve
 then open `http://localhost:8000`. On GitHub Pages it works as-is: push the
 repo, enable Pages on the branch root, done.
 
+## Simple, My setup and Full
+
+Three buttons at the top choose how much of Flow Fields 3D you see. They never change the picture.
+
+- **Simple** (the first visit starts here) always has the same few buttons: **Looks** (every preset
+  as a picture), **More like this** (eight variations to pick from), **Evolve** (a small change),
+  **Surprise me** (a brand-new picture), **Reset view** once you have moved, **Save**, **Undo** and
+  **Redo**, plus the theme, shelf, fullscreen and help buttons. Changes never wait for Apply here.
+- **My setup** starts as a copy of Simple. Press **Add or remove** and tick the settings you want.
+- **Full** has everything described below. **Looks as pictures** and the **Mutation grid** are under Start.
+
 ## The pipeline
 
 ```
@@ -61,8 +72,13 @@ in tiles with the Export section's supersample), Undo/Redo, Random (Shuffle), Re
 preset), Apply, Retrace and the Shelf. On a phone the kit docks the view at the top (left in
 landscape) with one tab per section under it. One finger orbits, two fingers pan, pinch zooms.
 
-### Changelog
+## Changelog
 
+- **2.1.0** — **Simple, My setup and Full**: three buttons at the top choose how much of the app you see, from a few big buttons to every setting.
+  - **Looks** shows every preset as a picture, **More like this** and **Evolve** change what you have, and **Surprise me** makes a brand-new picture.
+  - Full gains the mutation grid (3 × 3 or 4 × 4, any strength).
+  - Fix: the buttons are no longer yellow with hard-to-read white text, Undo covers Retrace, and tall phone views no longer cut the picture off at the sides.
+  - The Aurora preset no longer burns out to white.
 - **2.0.1** — Survives GPU context loss: the renderer rebuilds, re-uploads the ribbons and any image texture, and restarts refinement when the browser restores the context (common on phones after switching apps).
 - **2.0.0** — Shared desktop controls (snicker-kit); the app's own phone tabs (`src/ui/tabs.js`)
   are replaced by the kit's. Long labels get full-width fields. Export menu replaces the PNG

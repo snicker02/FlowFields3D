@@ -131,7 +131,7 @@ export const PRESETS = [
       trace: { even: true, dSepFrac: 0.04, maxCurves: 1300, stepFrac: 0.008, maxSteps: 500, seedMode: 1, seedRadiusFrac: 0.8 },
       geom: { geomMode: 0, width: 0.009, widthMode: 1, taperPower: 0.7, twist: 0.5 },
       color: { colorMode: 0, colorCycles: 2, ...grad('Risograph') },
-      look: { renderMode: 1, opacity: 0.5, exposure: 1.15, fogDensity: 0.2 },
+      look: { renderMode: 1, opacity: 0.12, exposure: 1.1, fogDensity: 0.2 },
     },
   },
   {

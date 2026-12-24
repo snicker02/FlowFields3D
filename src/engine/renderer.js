@@ -92,7 +92,7 @@ export class Renderer {
     const gl = this.gl;
     for (const b of this.buffers) {
       gl.deleteBuffer(b.pos); gl.deleteBuffer(b.nor); gl.deleteBuffer(b.col);
-      gl.deleteBuffer(b.par); gl.deleteBuffer(b.idx);
+      gl.deleteBuffer(b.par); gl.deleteBuffer(b.idx); gl.deleteBuffer(b.tanb);
     }
     this.buffers = [];
     this.stats = { chunks: 0, vertices: 0, indices: 0 };

@@ -28,11 +28,13 @@ export class OrbitCamera {
     this.eye[0] = this.target[0] + this.dist * cp * Math.sin(this.yaw);
     this.eye[1] = this.target[1] + this.dist * sp;
     this.eye[2] = this.target[2] + this.dist * cp * Math.cos(this.yaw);
+    // A tall, narrow view (a phone held upright) opens up instead of cutting the picture off at the sides.
+    this.vfov = aspect < 1 ? (Math.atan(Math.tan((this.fov * Math.PI) / 360) / Math.max(0.3, aspect)) * 360) / Math.PI : this.fov;
     if (tile) {
-      mat4PerspectiveTile((this.fov * Math.PI) / 180, aspect, this.near, this.far,
+      mat4PerspectiveTile((this.vfov * Math.PI) / 180, aspect, this.near, this.far,
         tile[0], tile[1], tile[2], tile[3], this.proj);
     } else {
-      mat4Perspective((this.fov * Math.PI) / 180, aspect, this.near, this.far, this.proj);
+      mat4Perspective((this.vfov * Math.PI) / 180, aspect, this.near, this.far, this.proj);
     }
     // Sub-pixel offset, in clip space. Averaged over samples this is exact
     // anti-aliasing of every edge in the image, not a post-process guess.

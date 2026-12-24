@@ -24,9 +24,11 @@ import { defaultState, mergeState, reconcileFieldParams } from './state.js';
 import { PRESETS } from './presets.js';
 import { Panel } from './ui/panel.js';
 import { GradientEditor } from './ui/gradient.js';
+import { OnPicture } from './ui/onpicture.js?v=2.1.0';
+import { breed, surprise } from './engine/looks.js?v=2.1.0';
 import { downloadBlob, stamp, chunksToOBJ, preparedToSVG, stateToJSON, parseStateJSON, resolveExportSize } from './io/exporters.js';
 
-const BUILD = '2.0.1';
+const BUILD = '2.1.0';
 
 const app = {
   state: defaultState(),
@@ -120,6 +122,7 @@ function boot() {
 
   buildToolbar();
   initConfirm();
+  initLooks();
   // snicker-kit (kit-glue.js) builds the desktop palettes and the phone tabs from these hooks
   window.ff3dKit = {
     size: () => viewportSize(),
@@ -128,6 +131,8 @@ function boot() {
     undo: () => undo(), redo: () => redo(),
     canUndo: () => app.history.length > 1, canRedo: () => app.future.length > 0,
     reset: () => applyPreset(0),
+    pic: app.pic, toast: null,
+    shown: () => { if (app.held && !confirmOn()) applyHeld(); invalidate(); },
   };
   window.addEventListener('resize', () => { invalidate(); });
   window.addEventListener('keydown', onKey);
@@ -147,8 +152,10 @@ function boot() {
 let confirmMode = true;
 try { const v = localStorage.getItem('ff3d.confirm'); if (v !== null) confirmMode = v === '1'; } catch (_) { /* storage unavailable */ }
 
+// Changes may only wait where the switch for it shows
+const confirmOn = () => confirmMode && (!window.__kit || window.__kit.itemShown('confirm'));
 function holdChange(level) {
-  if (!confirmMode || (level !== 'trace' && level !== 'geom')) return false;
+  if (!confirmOn() || (level !== 'trace' && level !== 'geom')) return false;
   if (app.held !== 'trace') app.held = level;     // a held trace already covers geometry
   updateApply();
   return true;
@@ -193,24 +200,23 @@ function schedule(level) {
 }
 
 /** The image as a scalar field, or null when there is nothing to read. */
-function imageField() {
-  return makeImageField(app.image, app.state.field.image, app.state.field.domain);
+function imageField(s = app.state) {
+  return makeImageField(app.image, s.field.image, s.field.domain);
 }
 
 /**
  * Seed weighting. The floor matters: at zero, dark regions get no seeds at all
  * and the picture loses its darks entirely rather than rendering them sparsely.
  */
-function imageSeedWeight() {
-  const cfg = app.state.field.image;
-  const f = imageField();
+function imageSeedWeight(s = app.state) {
+  const cfg = s.field.image;
+  const f = imageField(s);
   if (!f || cfg.seedPower <= 0) return null;
   const floor = Math.max(0, Math.min(1, cfg.seedFloor));
   return (x, y, z) => floor + (1 - floor) * Math.pow(f(x, y, z), cfg.seedPower);
 }
 
-function traceConfig() {
-  const s = app.state;
+function traceConfig(s = app.state) {
   const scale = app.draft ? 0.3 : 1;
   return {
     ...s.trace,
@@ -222,14 +228,13 @@ function traceConfig() {
     // constant instead of letting the detail slip between steps.
     stepFrac: s.trace.stepFrac / foldStepScale(s.field.fractal),
     inside: makeVolume(s.field.volume, s.field.domain),
-    seedWeight: imageSeedWeight(),
+    seedWeight: imageSeedWeight(s),
     vorticity: !!s.geom.streamribbon,
   };
 }
 
-function startTrace() {
-  if (app.held) { app.held = null; updateApply(); }
-  const s = app.state;
+/** The field a state describes, as a function of position */
+function fieldOf(s) {
   const ctx = {
     noise: new Noise(s.field.noiseSeed | 0),
     noiseB: new Noise(((s.field.noiseSeed | 0) * 2654435761) >>> 0 || 7),
@@ -237,16 +242,22 @@ function startTrace() {
     // The image-contour field reads the loaded picture directly, in world units.
     image: makeImageField(app.image, { ...s.field.image, enabled: !!app.image }, s.field.domain),
   };
+  return makeEvaluator({
+    fieldA: s.field.fieldA, paramsA: s.field.paramsA,
+    fieldB: s.field.fieldB, paramsB: s.field.paramsB,
+    blend: s.field.blend, blendMode: s.field.blendMode,
+    symmetry: s.field.symmetry, fractal: s.field.fractal,
+    warp: s.field.warp, warpScale: s.field.warpScale,
+    swirl: s.field.swirl, drift: s.field.drift, domain: s.field.domain,
+  }, ctx);
+}
+
+function startTrace() {
+  if (app.held) { app.held = null; updateApply(); }
+  const s = app.state;
   let evaluate;
   try {
-    evaluate = makeEvaluator({
-      fieldA: s.field.fieldA, paramsA: s.field.paramsA,
-      fieldB: s.field.fieldB, paramsB: s.field.paramsB,
-      blend: s.field.blend, blendMode: s.field.blendMode,
-      symmetry: s.field.symmetry, fractal: s.field.fractal,
-      warp: s.field.warp, warpScale: s.field.warpScale,
-      swirl: s.field.swirl, drift: s.field.drift, domain: s.field.domain,
-    }, ctx);
+    evaluate = fieldOf(s);
   } catch (e) {
     setStatus(`Could not build the field: ${e.message}`);
     return;
@@ -353,10 +364,15 @@ function ensureOcclusion() {
   app.occMs = performance.now() - t;
 }
 
+// what waits for the picture being traced to appear
+let waiting = [];
+function built() { const w = waiting; waiting = []; for (const f of w) f(); }
+const whenBuilt = () => new Promise((res) => { waiting.push(res); setTimeout(res, 60000); });
+
 function rebuildGeometry() {
   app.pendingGeom = false;
   if (app.held === 'geom') { app.held = null; updateApply(); }
-  if (!app.curves.length) { setStatus('No streamlines survived — try a larger escape radius or a smaller minimum length.'); return; }
+  if (!app.curves.length) { built(); setStatus('No streamlines survived — try a larger escape radius or a smaller minimum length.'); return; }
   const s = app.state;
   const t0 = performance.now();
   ensureOcclusion();
@@ -371,7 +387,7 @@ function rebuildGeometry() {
   app.prepared = prepareCurves(app.curves, opts, app.gradient);
   app.chunks = buildMesh(app.prepared, s.geom);
   app.renderer.upload(app.chunks);
-  invalidate();
+  invalidate(); built();
   const ms = performance.now() - t0;
   setStatus(`${app.prepared.items.length} curves · ${app.prepared.totalSamples.toLocaleString()} samples · `
     + `${app.renderer.stats.vertices.toLocaleString()} vertices · trace ${app.lastTraceMs.toFixed(0)} ms · build ${ms.toFixed(0)} ms`);
@@ -395,7 +411,7 @@ function loop(t) {
     if (done) finishTrace();
   }
 
-  const look = app.state.look;
+  const look = app.paused ? {} : app.state.look;
   if (look.autoRotate) { app.camera.yaw += look.autoRotate * dt * 0.35; invalidate(); }
   if (look.flowStrength > 0 && look.flowSpeed !== 0) {
     look.flowPhase += look.flowSpeed * dt;
@@ -407,6 +423,8 @@ function loop(t) {
   }
 
   if (app.dirtyDraw) draw();
+  const slow = !!app.tracer && performance.now() - app.traceStart > 400;      // says Working… while a long trace runs
+  if (!app.pic.busy && app.pic.wait.hidden === slow) app.pic.wait.hidden = !slow;
   requestAnimationFrame(loop);
 }
 
@@ -427,13 +445,12 @@ function invalidate() {
 }
 
 /** The camera bundle every draw path hands the renderer. */
-function lookBundle() {
-  const c = app.camera;
+function lookBundle(c = app.camera) {
   return {
     mvp: c.mvp, modelView: c.view, normalMat: c.normalMat, viewDir: c.viewDir,
     camPos: c.eyeJittered || c.eye,
     camRight: c.right, camUp: c.upVec, camFwd: c.fwd,
-    tanHalfFov: Math.tan((c.fov * Math.PI) / 180 / 2),
+    tanHalfFov: Math.tan((c.vfov * Math.PI) / 180 / 2),
   };
 }
 
@@ -524,7 +541,7 @@ let historyTimer = 0;
 function scheduleHistory() {
   if (app.restoring) return;
   clearTimeout(historyTimer);
-  historyTimer = setTimeout(pushHistory, 450);
+  historyTimer = setTimeout(() => { historyTimer = 0; pushHistory(); }, 450);
 }
 
 /**
@@ -541,6 +558,12 @@ function pushHistory() {
   if (app.history.length > HISTORY_LIMIT) app.history.shift();
   app.future.length = 0;
   syncKitHistory();
+}
+
+/** Before a whole new picture: note the last edit, and where the camera stands now, so undo comes back to exactly this. */
+function settleHistory() {
+  if (historyTimer) { clearTimeout(historyTimer); historyTimer = 0; pushHistory(); }
+  if (app.history.length) app.history[app.history.length - 1] = stateToJSON(app.state);
 }
 
 function syncKitHistory() { if (window.__kit) window.__kit.syncHistory(); }
@@ -598,12 +621,15 @@ function buildToolbar() {
   el('regen').addEventListener('click', () => {
     app.state.trace.seed = Math.floor(Math.random() * 1e8);
     app.panel.refresh();
-    schedule('trace');
+    scheduleHistory(); schedule('trace');
   });
+  el('looks').addEventListener('click', () => app.pic.openLooks());
+  el('grid').addEventListener('click', () => app.pic.openGrid(false));
 
   el('shuffle').addEventListener('click', shuffle);
   el('fit').addEventListener('click', () => {
     app.state.camera = { yaw: 0.75, pitch: 0.3, dist: 3.2, fov: app.state.camera.fov, target: [0, 0, 0] };
+    app.state.home = cameraOf(app.state);
     syncCameraFromState();
   });
 
@@ -671,6 +697,7 @@ function applyPreset(i) {
   const p = PRESETS[i];
   if (!p) return;
   app.state = reconcileFieldParams(mergeState(defaultState(), p.patch));
+  app.state.home = cameraOf(app.state);
   app.gradient = gradientFromState(app.state);
   app.panel.state = app.state;
   app.panel.refresh();
@@ -742,6 +769,76 @@ function onKey(e) {
   else if (k === 'p') { savePNG(); }
 }
 
+// ---------------------------------------------------------------- looks
+// Pictures, variations, Evolve and Surprise me (ui/onpicture.js). A look is { s }: a whole state, camera included.
+
+const cameraOf = (s) => ({ yaw: s.camera.yaw, pitch: s.camera.pitch, dist: s.camera.dist, target: s.camera.target.slice() });
+const copyState = () => { syncGradientState(); return JSON.parse(stateToJSON(app.state)); };
+const wholeState = (patch) => reconcileFieldParams(mergeState(defaultState(), JSON.parse(JSON.stringify(patch))));
+
+function cameraMoved() {
+  const c = app.state.camera, h = app.state.home; if (!h) return false;
+  const turning = app.state.look.autoRotate && !app.paused, off = (a, b) => Math.abs(a - b) > 2e-3;
+  return (!turning && off(c.yaw, h.yaw)) || off(c.pitch, h.pitch) || off(c.dist / h.dist, 1) || c.target.some((v, i) => off(v, h.target[i]));
+}
+
+async function adoptLook(look) {
+  settleHistory();
+  app.held = null; updateApply();
+  const s = wholeState(look.s); if (!s.home) s.home = cameraOf(s);
+  for (const k of ['videoFormat', 'videoSeconds', 'videoFps', 'videoTurns', 'videoFlowCycles', 'videoTravelCycles', 'videoQuality', 'exportSize', 'exportWidth', 'exportHeight', 'supersample']) s.look[k] = app.state.look[k];
+  const ready = whenBuilt();
+  applyState(s); pushHistory();
+  await ready;
+}
+
+/** A small picture of a look: traced with fewer, wider streamlines, a slice at a time, then drawn off to the side. */
+async function drawLook(look, w, h) {
+  const s = wholeState(look.s), big = w > 400, tiny = w < 120, less = big ? 1 : tiny ? 0.3 : 0.5, wide = big ? 1 : tiny ? 1.7 : 1.4;
+  const cfg = traceConfig(s);
+  Object.assign(cfg, { maxCurves: Math.max(40, Math.round(cfg.maxCurves * less)), seedCount: Math.max(40, Math.round(cfg.seedCount * less)), dSepFrac: cfg.dSepFrac * wide, maxSteps: Math.round(cfg.maxSteps * (tiny ? 0.7 : 1)) });
+  const tracer = new Tracer(cfg, fieldOf(s));
+  while (!tracer.runSlice(24)) await new Promise((res) => setTimeout(res));
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  if (!tracer.curves.length || app.exporting || app.glLost) return out;
+  if (s.look.occlusion > 0.001 && big) {
+    let span = 0; for (const c of tracer.curves) for (let i = 0; i < c.n * 3; i++) span = Math.max(span, Math.abs(c.pts[i]));
+    const occ = computeOcclusion(tracer.curves, Math.max(1e-5, s.look.occlusionRadius * span), s.look.occlusionStrength); tracer.curves.forEach((c, i) => { c.occ = occ[i]; });
+  }
+  const geom = { ...s.geom, width: s.geom.width * wide, sides: Math.min(s.geom.sides, tiny ? 4 : 6) };
+  const chunks = buildMesh(prepareCurves(tracer.curves, { h: s.field.domain * s.trace.stepFrac, ...geom, colorMode: s.color.colorMode, colorCycles: s.color.colorCycles, colorReverse: s.color.colorReverse, imageAt: imageField(s) }, gradientFromState(s)), geom);
+  const R = app.renderer, live = R.buffers, stats = R.stats, cam = new OrbitCamera();
+  Object.assign(cam, { yaw: s.camera.yaw, pitch: s.camera.pitch, dist: s.camera.dist, fov: s.camera.fov, target: s.camera.target.slice() });
+  const ss = tiny ? 1 : 2;
+  try {
+    R.buffers = []; R.upload(chunks); R.resize(w * ss, h * ss); cam.update(w / h);
+    R.renderScene(lookBundle(cam), s.look, w * ss, h * ss);
+    const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(canvas, 0, 0, w, h);
+  } finally {
+    R.dispose(); R.buffers = live; R.stats = stats; app.dirtyDraw = true;
+    if (!app.pic.open()) draw();        // nothing covers the view: no empty frame
+  }
+  return out;
+}
+
+const LOOK_GROUPS = [['', PRESETS]];
+function initLooks() {
+  const moving = () => { const l = app.state.look; return !!l.autoRotate || (l.flowStrength > 0 && l.flowSpeed !== 0) || (l.travelMode > 0 && l.travelSpeed !== 0); };
+  app.pic = new OnPicture({
+    version: BUILD, stage: el('stage'), toast: (m) => (window.__kit ? window.__kit.toast(m) : setStatus(m)), ready: () => !app.exporting && !app.glLost,
+    aspect: () => { const v = viewportSize(); return v.w / v.h; },
+    looks: () => LOOK_GROUPS.map(([name, list]) => [name, list.map((p) => ({ key: p.name, name: p.name }))]),
+    pick: (k) => { const p = PRESETS.find((q) => q.name === k); if (!p) return null; const s = wholeState(p.patch); s.home = cameraOf(s); app.paused = false; el('preset').value = PRESETS.indexOf(p); return adoptLook({ s }); },
+    preset: (k) => { const s = wholeState(PRESETS.find((q) => q.name === k).patch); s.home = cameraOf(s); return { s }; },
+    state: () => ({ s: copyState() }), adopt: adoptLook, draw: drawLook,
+    breed: (l, k) => ({ s: breed(l.s, k * 1.2) }),
+    surprise: () => { const s = surprise(defaultState(), app.image && app.state.field.image.enabled ? app.state.field.image : null); s.home = cameraOf(s); return { s }; },
+    moved: cameraMoved, resetView: () => { Object.assign(app.state.camera, cameraOf({ camera: app.state.home })); syncCameraFromState(); },
+    playing: () => moving() && !app.paused, canPlay: () => moving() || (!!window.__kit && window.__kit.level === 'my'),
+    toggle: () => { if (!moving()) { app.state.look.autoRotate = 0.5; app.paused = false; app.panel.refresh(); scheduleHistory(); } else app.paused = !app.paused; invalidate(); },
+  });
+}
+
 // ---------------------------------------------------------------- exports
 
 /**
@@ -789,7 +886,7 @@ async function saveVideo() {
         look.travelPhase = travel0 + t * look.videoTravelCycles;
         app.camera.update(w / h);
         app.renderer.renderScene(
-          { mvp: app.camera.mvp, modelView: app.camera.view, normalMat: app.camera.normalMat, viewDir: app.camera.viewDir },
+          lookBundle(),
           look, w, h,
         );
       },
@@ -960,7 +1057,7 @@ function saveSVG() {
   const r = canvas.getBoundingClientRect();
   const W = Math.round(r.width), H = Math.round(r.height);
   app.camera.update(W / H);
-  const fovScale = 1 / Math.tan((app.state.camera.fov * Math.PI) / 360);
+  const fovScale = 1 / Math.tan((app.camera.vfov * Math.PI) / 360);
   const svg = preparedToSVG(app.prepared, {
     width: W, height: H,
     mvp: app.camera.mvp,

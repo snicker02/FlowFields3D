@@ -183,13 +183,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
-button:not(.ghost) {
+#sidebar button:not(.ghost) {
   background: var(--brass);
   border-color: var(--brass);
   color: #17140a;
   font-weight: 600;
 }
-button:not(.ghost):hover { background: #dbb43a; }
+#sidebar button:not(.ghost):hover { background: #dbb43a; }
 
 .filebutton { position: relative; overflow: hidden; display: inline-block; }
 .filebutton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

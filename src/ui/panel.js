@@ -284,6 +284,7 @@ export class Panel {
   addControl(parent, c) {
     if (c.type === 'gradient') {
       const mount = document.createElement('div');
+      mount.dataset.item = 'color.gradient'; mount.dataset.itemLabel = 'Gradient editor';
       parent.appendChild(mount);
       this.opts.gradientMount(mount);
       return;
@@ -304,6 +305,7 @@ export class Panel {
     row.appendChild(label);
 
     let input, readout;
+    row.dataset.path = c.path;
     if (c.type === 'slider') {
       input = document.createElement('input');
       input.type = 'range';
@@ -355,6 +357,7 @@ export class Panel {
       });
       row.appendChild(input);
     }
+    if (input) input.dataset.lv = c.path;                 // a steady name for My setup (kit/snicker-kit.js)
     this.controls.push({ def: c, input, readout });
     parent.appendChild(row);
   }
@@ -376,7 +379,7 @@ export class Panel {
       if (p.label.length > 10) row.dataset.wide = '';
       row.appendChild(label);
       if (p.choice) {
-        const sel = document.createElement('select');
+        const sel = document.createElement('select'); sel.dataset.lv = `params${slot}.${p.id}`;
         p.options.forEach((o, i) => {
           const el = document.createElement('option');
           el.value = i; el.textContent = o;
@@ -390,7 +393,7 @@ export class Panel {
         row.appendChild(sel);
       } else {
         const input = document.createElement('input');
-        input.type = 'range';
+        input.type = 'range'; input.dataset.lv = `params${slot}.${p.id}`;
         input.min = p.min; input.max = p.max; input.step = p.step || 0.001;
         input.value = params[p.id];
         const out = document.createElement('output');

@@ -1,0 +1,69 @@
+/* The controls on the picture (ui/simple.js): the bar in Simple and My setup, the gallery and the mutation grid. */
+.sb-bar, .sb-strip { display: none; }
+body.sk-simple .sb-bar, body.sk-mysetup .sb-bar, body.sk-simple .sb-strip, body.sk-mysetup .sb-strip {
+  position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 12; display: flex; gap: 4px; max-width: calc(100% - 16px);
+  padding: 5px; border-radius: 14px; background: #17181ceb; border: 1px solid #2d2f36; }
+body.sk-mysetup .sb-bar:not(:has(.sb-b:not(.sk-lv-off):not([hidden]))) { display: none; }
+body.sk-simple .sb-strip, body.sk-mysetup .sb-strip { bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.sk-mysetup .sb-bar:not(:has(.sb-b:not(.sk-lv-off):not([hidden]))) ~ .sb-strip { bottom: calc(14px + env(safe-area-inset-bottom)); }
+.sk .sb-b, .sk .sb-strip button, .sk .sb-full .sb-head button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; margin: 0; padding: 0 15px; border: 0; border-radius: 10px; background: transparent; color: #e4e5ea; font: 600 14px var(--sk-font); white-space: nowrap; cursor: pointer; }
+.sk .sb-strip button { min-height: 38px; padding: 0 14px; font-size: 13.5px; }
+.sk .sb-b:hover, .sk .sb-strip button:hover { background: #ffffff1a; }
+.sk .sb-b.on, .sk .sb-strip button.on { background: var(--sk-accent); color: var(--sk-accent-ink); }
+.sb-b svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sb-b:focus-visible, .sb-strip button:focus-visible, .sb-full button:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.sb-full { position: absolute; left: 0; right: 0; bottom: 0; top: var(--sb-top, 0px); z-index: 31; display: flex; flex-direction: column; background: #0e0f11; color: #e4e5ea; font-family: var(--sk-font); }
+.sb-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 6px 10px 6px 16px; border-bottom: 1px solid #2d2f36; font-size: 13px; }
+.sb-head b { margin-right: auto; font-size: 16px; }
+.sb-head label { display: flex; align-items: center; gap: 8px; }
+.sk .sb-head select { min-height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid #2d2f36; background: #212228; color: #e4e5ea; }
+.sk .sb-head input[type=range] { width: 120px; accent-color: var(--sk-accent); }
+.sk .sb-grid .sb-head button { min-height: 38px; font-size: 13px; background: #212228; border: 1px solid #2d2f36; }
+.sk .sb-grid .sb-head button:disabled { opacity: .4; cursor: default; }
+.sk .sb-grid .sb-head .go { background: var(--sk-accent); color: var(--sk-accent-ink); border-color: transparent; }
+.sk .sb-full .sb-head .sb-x { width: 40px; min-height: 40px; padding: 0; }
+.sb-simple .sb-adv { display: none; }
+.sb-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); }
+.sb-list h3 { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: #a9abb5; }
+.sb-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.sk .sb-t { display: flex; flex-direction: column; align-items: stretch; min-height: 44px; margin: 0; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 10px; background: #212228; color: inherit; font: 13px/1.3 var(--sk-font); text-align: left; cursor: pointer; }
+.sk .sb-t:hover { border-color: #8a8c96; } .sk .sb-t.cur { border-color: var(--sk-accent); }
+.sb-t img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; background: #000; }
+.sb-t span { padding: 7px 9px 8px; }
+.sb-cells { flex: 1; min-height: 0; margin: 10px; display: grid; gap: 6px; place-content: center; overflow: hidden; }
+.sk .sb-m { position: relative; display: block; margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 6px; overflow: hidden; background: #000; line-height: 0; cursor: pointer; }
+.sb-m canvas { display: block; width: 100%; height: auto; transition: opacity .15s; } .sb-m.wait canvas { opacity: .25; }
+.sb-m:hover { outline: 2px solid #ffffff99; outline-offset: -2px; } .sb-m.mine { outline: 3px solid var(--sk-accent); outline-offset: -3px; }
+.sb-m span { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: #000000bf; color: #ffffff; font: 600 12px/1.3 var(--sk-font); }
+.sb-grid p { flex: none; margin: 0; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: #a9abb5; }
+body.sk-simple .sk-toast, body.sk-mysetup .sk-toast { bottom: 142px; }
+.sk .sk-lv button { justify-content: center; }
+@media (max-width: 760px) and (orientation: portrait) {
+  body.sk-simple .sb-bar, body.sk-mysetup .sb-bar { width: calc(100% - 16px); gap: 0; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .sk .sb-b { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; min-height: 58px; padding: 6px 1px; font-size: 11px; line-height: 1.15; white-space: normal; text-align: center; }
+  .sb-b svg { width: 22px; height: 22px; }
+  body.sk-simple .sb-strip, body.sk-mysetup .sb-strip { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .sk .sb-strip button { padding: 0 11px; }
+  .sb-row { grid-template-columns: repeat(2, 1fr); }
+  .sb-simple .sb-head b { flex: 1 0 100%; } .sb-simple .sb-head .go { margin-left: auto; }
+  body.sk-simple .sk-toast, body.sk-mysetup .sk-toast { bottom: 150px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body.sk-simple .sb-bar, body.sk-mysetup .sb-bar { bottom: 6px; overflow-x: auto; scrollbar-width: none; }
+  body.sk-simple .sb-strip, body.sk-mysetup .sb-strip { bottom: auto; top: calc(var(--sb-top, 0px) + 8px); }
+  .sk .sb-b { flex: none; min-height: 40px; padding: 0 9px; gap: 5px; font-size: 13px; }
+  body.sk-mysetup:not(.sk-nosecs) .sb-bar { width: calc(100% - 12px); gap: 0; }   /* beside the settings there is less room: icon over name, so every button stays in sight */
+  .sk.sk-mysetup:not(.sk-nosecs) .sb-b { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 4px 1px; font-size: 10.5px; line-height: 1.1; white-space: normal; }
+  .sb-grid p { display: none; } .sb-head { padding: 3px 8px 3px 14px; }
+}
+/* the app's own label style stays out of the Add or remove list */
+.sk .sk-lvp-list label { justify-content: flex-start; margin: 0; font: inherit; letter-spacing: normal; text-transform: none; color: inherit; }
+.sk .sk-lvp-list label span { min-width: 0; text-align: left; color: inherit; }
+.sk .sk-lvp-list .sk-lvp-g span { color: var(--sk-dim); }
+.sb-wait { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 33; padding: 9px 16px; border-radius: 10px; background: #17181cf0; border: 1px solid #2d2f36; color: #e4e5ea; font: 600 14px var(--sk-font); pointer-events: none; }
+.sb-wait[hidden] { display: none; }
+@media (max-width: 1599px) {   /* laptops: Full's top bar shows icons only, so everything fits */
+  body.sk:not(.tabbed):not(.sk-simple) .sk-top > .sk-tb:not(.sk-lvedit):not(.sk-secmenu) > span { display: none; }
+  body.sk:not(.tabbed) .sk-search { min-width: 90px; }
+}
+@media (max-height: 500px) and (orientation: landscape) { body.sk-simple #stage > #view { height: calc(100% - 56px); } }   /* the picture ends above the buttons */
