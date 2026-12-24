@@ -1,4 +1,4 @@
-/* Flow Fields 3D on snicker-kit, the shared snicker02 desktop controls (loaded from the site root). The toolbar
+/* Flow Fields 3D on snicker-kit, the shared snicker02 desktop controls (its own copy in kit/, with the Simple / My setup / Full setups). The toolbar
    ("Start") and every panel section become kit sections: floating palettes on desktop, tabs on phones. The kit
    turns their sliders, toggles and lists into compact fields that drive the original inputs.
    MIT License, Copyright (c) 2026 Brad Stefanov (snicker02) */
@@ -29,13 +29,13 @@ function skSave(canvas, o, base) {
 
 function start() {
   if (!window.SnickerKit) {
-    document.body.insertAdjacentHTML('afterbegin', '<p style="position:relative;z-index:999;padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The shared controls (snicker-kit.js) did not load from snicker02.github.io.</p>');
+    document.body.insertAdjacentHTML('afterbegin', '<p style="position:relative;z-index:999;padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The controls (kit/snicker-kit.js) did not load.</p>');
     return;
   }
   const F = window.ff3dKit;
   // the kit's top bar and Export menu take over PNG, Image, Shelf and the PNG size fields
   const park = document.createElement('div'); park.hidden = true; document.body.append(park);
-  park.append($('png'), $('image'), $('shelfBtn'));
+  park.append($('png'), $('image'), $('shelfBtn'), $('regen'), $('apply'));   // Retrace and Apply go to the top bar below
   const rowOf = (path) => { const r = [...document.querySelectorAll('#panel .row.control')].find((r) => (r.querySelector('label') || {}).textContent === path); return r; };
   ['PNG size', 'Custom width', 'Custom height'].forEach((t) => { const r = rowOf(t); if (r) park.append(r); });
   const startEl = document.createElement('div');
@@ -48,8 +48,30 @@ function start() {
       const t = d.querySelector('summary').textContent.trim();
       return { id: 'ff-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title: t, icon: (ICONS.find(([re]) => re.test(t)) || [0, 'dot'])[1], el: d.querySelector('.section-body') };
     })];
+  // what Simple and My setup show: fields carry their own names (src/ui/panel.js), button rows theirs (index.html)
+  const B = F.pic.btn, on = 'On the picture', TOP = 'Top bar';
+  const levels = {
+    simple: ['top.undo', 'top.export', 'bar.looks', 'bar.more', 'bar.evolve', 'bar.surprise', 'bar.play', 'bar.view'],
+    labels: { export: 'Save' },
+    save: async () => {
+      const v = F.size(), vw = v.w || v[0], vh = v.h || v[1], k = 2880 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k); kit.toast('Saving…'); await new Promise((r) => setTimeout(r, 60));
+      try { await skSave(skFit(await F.exportCanvas(w, h), w, h), { ext: 'png', mime: 'image/png' }, 'flowfield'); kit.toast('Saved ' + w + ' × ' + h); } catch (e) { console.error(e); kit.toast('Saving did not work: ' + e.message); }
+    },
+    items: [
+      { id: 'bar.looks', label: 'Looks', group: on, tip: 'Every preset as a picture', els: [B.looks] },
+      { id: 'bar.more', label: 'More like this', group: on, tip: 'Eight variations to pick from', els: [B.more] },
+      { id: 'bar.evolve', label: 'Evolve', group: on, tip: 'Change it a little', els: [B.evolve] },
+      { id: 'bar.surprise', label: 'Surprise me', group: on, tip: 'A brand-new picture', els: [B.surprise] },
+      { id: 'bar.play', label: 'Play and pause', group: on, tip: 'Turns it slowly', els: [B.play] },
+      { id: 'bar.view', label: 'Reset view', group: on, tip: 'Shows once you have moved', els: [B.view] },
+      { id: 'status', label: 'Curves, samples and timing', group: on, tip: 'In the corner', els: [$('status')] },
+      { id: 'top.regen', label: 'Retrace', group: TOP, tip: 'The same settings with new dice', els: [$('regen')] }
+    ],
+    note: false,   // every preset sets dozens of values: "hidden in use" would always be on
+    onChange: () => F.shown()
+  };
   const kit = window.SnickerKit.create({
-    app: 'Flow Fields 3D', version: '2.0.1',
+    app: 'Flow Fields 3D', levels, version: '2.1.0',
     viewer: $('stage'),
     sections,
     presets: false,
@@ -76,6 +98,6 @@ function start() {
   kit.addTop($('regen'));
   $('sidebar').hidden = true; $('show').hidden = true;
   new ResizeObserver(() => F.invalidate()).observe($('stage'));
-  kit.syncHistory();
+  kit.syncHistory(); F.shown();
 }
 (function wait(n) { if (window.ff3dKit || n > 400) start(); else setTimeout(() => wait(n + 1), 25); })(0);

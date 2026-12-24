@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flow Fields 3D</title>
 <meta name="description" content="Traces streamlines through 3D vector fields and extrudes them into ribbons and tubes.">
-<link rel="stylesheet" href="css/style.css?v=2.0.1">
-<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
-<script src="https://snicker02.github.io/snicker-kit.js"></script>
+<link rel="stylesheet" href="css/style.css?v=2.1.0">
+<link rel="stylesheet" href="kit/snicker-kit.css?v=2.1.0">
+<link rel="stylesheet" href="css/simple.css?v=2.1.0">
+<script src="kit/snicker-kit.js?v=2.1.0"></script>
   <meta name="application-name" content="Flow Fields 3D">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
@@ -29,13 +30,17 @@
       <label for="preset">Start from</label>
       <select id="preset"></select>
     </div>
-    <div class="buttons">
+    <div class="buttons" data-item="start.trace" data-item-label="Shuffle, Reset view">
       <button id="regen" title="New random seed (r)">Retrace</button>
       <button id="shuffle" title="Randomise a few settings (space)">Shuffle</button>
       <button id="fit" class="ghost">Reset view</button>
     </div>
     <label class="confirm"><input type="checkbox" id="confirm" checked> Confirm changes before applying</label>
-    <div class="buttons">
+    <div class="buttons" data-item="start.looks" data-item-label="Looks as pictures, mutation grid">
+      <button id="looks" class="ghost" title="Every preset as a picture">Looks as pictures</button>
+      <button id="grid" class="ghost" title="Changed copies of this picture to pick from">Mutation grid</button>
+    </div>
+    <div class="buttons" data-item="start.files" data-item-label="SVG, OBJ, Video, Save, Load">
       <button id="png" class="ghost" title="Save a PNG (p)">PNG</button>
       <button id="svg" class="ghost" title="Projected vector paths, grouped by colour">SVG</button>
       <button id="obj" class="ghost" title="Ribbon mesh for a 3D package">OBJ</button>
@@ -69,7 +74,7 @@
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
 <script src="https://snicker02.github.io/shared/gradients.js"></script>
-<script type="module" src="src/main.js?v=2.0.1"></script>
-<script type="module" src="kit-glue.js?v=2.0.1"></script>
+<script type="module" src="src/main.js?v=2.1.0"></script>
+<script type="module" src="kit-glue.js?v=2.1.0"></script>
 </body>
 </html>
